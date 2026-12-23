@@ -1,0 +1,12 @@
+# 显式启用 ai 配置后才创建模型客户端。URL 使用服务根路径。
+spring:
+  ai:
+    model:
+      chat: openai
+      embedding: openai
+    chat.client.enabled: true
+    openai:
+      base-url: ${BID_AI_BASE_URL}
+      api-key: ${BID_AI_API_KEY}
+      chat.options.model: ${BID_CHAT_MODEL}
+      embedding.options.model: ${BID_EMBEDDING_MODEL}

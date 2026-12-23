@@ -1,0 +1,2 @@
+智标研判 · 企业智能投标技术应答与偏差审查平台
+RuoYi ${ruoyi.version}  ·  Spring Boot ${spring-boot.version}
