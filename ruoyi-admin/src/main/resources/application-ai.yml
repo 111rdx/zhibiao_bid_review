@@ -1,6 +1,11 @@
 # 显式启用 ai 配置后才创建模型客户端。URL 使用服务根路径。
 spring:
+  http:
+    client:
+      connect-timeout: 2s
+      read-timeout: 5s
   ai:
+    retry.max-attempts: 1
     model:
       chat: openai
       embedding: openai

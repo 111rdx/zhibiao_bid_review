@@ -53,4 +53,6 @@ nbdist/
 /logs/
 /.local/
 node_modules/
+__pycache__/
+*.pyc
 *.pid

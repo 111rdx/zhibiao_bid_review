@@ -13,6 +13,18 @@ ruoyi:
   # 验证码类型 math 数字计算 char 字符验证
   captchaType: math
 
+# 默认仅在本机解析与核验，不向外部模型发送材料。
+bid:
+  private-dir: ${BID_PRIVATE_DIR:${user.home}/.zhibiao/private}
+  worker:
+    enabled: ${BID_WORKER_ENABLED:true}
+    delay-ms: ${BID_WORKER_DELAY_MS:500}
+  search:
+    vector-enabled: ${BID_VECTOR_ENABLED:false}
+    vector-timeout-ms: ${BID_VECTOR_TIMEOUT_MS:1800}
+  review:
+    drafting-enabled: ${BID_DRAFTING_ENABLED:false}
+
 # 开发环境配置
 server:
   # 服务器的HTTP端口，默认为8080
@@ -83,6 +95,7 @@ spring:
   servlet:
     multipart:
       # 单个文件大小
+      resolve-lazily: true
       max-file-size: 10MB
       # 设置总上传的文件大小
       max-request-size: 20MB

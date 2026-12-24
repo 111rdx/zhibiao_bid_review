@@ -28,6 +28,15 @@ public class AuthenticationEntryPointImpl implements AuthenticationEntryPoint, S
             throws IOException
     {
         int code = HttpStatus.UNAUTHORIZED;
+        if (request.getServletPath().startsWith("/bid/v1/"))
+        {
+            response.setStatus(code);
+            response.setContentType("application/json;charset=UTF-8");
+            response.setHeader("Cache-Control", "no-store");
+            response.getWriter().write(JSON.toJSONString(new AjaxResult(code, "请先登录", java.util.Map.of(
+                    "errorCode", "UNAUTHENTICATED", "traceId", java.util.UUID.randomUUID().toString()))));
+            return;
+        }
         String msg = StringUtils.format("请求访问：{}，认证失败，无法访问系统资源", request.getRequestURI());
         ServletUtils.renderString(response, JSON.toJSONString(AjaxResult.error(code, msg)));
     }

@@ -1,6 +1,6 @@
 # 智标研判 · 接口设计
 
-**V1 设计稿，待实现**　[业务流程与边界](02-business-flow.md) · [数据库设计](01-database.md) · [项目首页](../README.md)
+**V1 后端接口**　[业务流程与边界](02-business-flow.md) · [数据库设计](01-database.md) · [项目首页](../README.md)
 
 本设计覆盖项目成员、材料发布、技术审查、补证、整单审批和正式导出。示例使用虚构的项目 `42` 和产品 X1 3.2。
 
@@ -8,7 +8,8 @@
 |---|---|
 | 若依身份与菜单 | 已有 `GET /captchaImage`、`POST /login`、`GET /getInfo`、`GET /getRouters`。登录成功后读取响应顶层的 `token` |
 | 受控模型客户端 | `BidAiConfiguration` 已关闭客户端自动执行工具，启用 `ai` 配置才创建 |
-| 以下所有 `/bid/v1` 接口、权限码与业务校验 | 拟实现。当前工程不提供这些路由，示例用于联调设计和编写验收用例 |
+| `/bid/v1` 业务接口 | 已提供以下 35 个接口。先执行 [数据库脚本](../sql/bid/)，按 [README](../README.md#后端联调与验收) 授权并联调 |
+| AI 与工具 | [首版范围](review-rules.md) 含可选向量检索和受控起草。第 8 节为后续外部工具设计 |
 
 ## 1. 调用约定
 
@@ -63,6 +64,8 @@
 | `AMENDMENT` 更正公告 | 指定 `targetVersionId`、`effectiveAt` 和经确认的 `affectedClauseNos`，只接受本项目有效引用。目标版本已变更或生效时间未到时阻止发布 |
 | `EVIDENCE` 证明材料 | 指定 `productCode`、`productVersion`、`evidenceType`，有有效期时提供 `validUntil`。第三方报告在示例中用 `THIRD_PARTY_REPORT` |
 
+检索响应包括 `rows`、`knowledgeRevision`、`ranking`、`vectorScope`、`degraded`、`degradationReason`。每条候选保留 `channels`、`score` 和原文定位。默认使用本地 BM25，`topK` 默认为 10，范围 1–50。显式启用向量时，最多 8 条适用语料可独立召回（`FULL`），更多语料仅增强前八名（`BM25_TOP_8`），两路按片段 ID 去重后用 RRF 融合。向量调用失败或关闭时 `vectorScope=NONE`，返回本地关键词结果。检索排序不参与数值判定。
+
 版本状态为 `PROCESSING → READY → PUBLISHED → SUPERSEDED`，解析或建索引失败进入 `FAILED`。只有明确调用发布接口才能启用 `READY` 版本。同一事务内更新发布指针、递增 `knowledgeRevision`、作废旧结论。旧索引清理期间仍按当前有效版本过滤检索。更正公告独立留档，按明确覆盖的条款处理。
 
 ### 上传与发布示例
@@ -98,7 +101,7 @@
 |---|---|---|
 | `POST P/reviews` | 编辑 · `review:add` | `knowledgeRevision`、`productCode`、`productVersion` → HTTP 202，返回 `taskId`。服务端冻结已发布版本清单 |
 | `GET P/reviews` | 成员 · `review:list` | `status?`、`knowledgeRevision?` → 历史审查单列表 |
-| `GET P/reviews/{reviewId}` | 成员 · `review:query` | 知识版本、产品版本、状态、四种结论计数、`lockVersion`、当前快照及阻塞项 |
+| `GET P/reviews/{reviewId}` | 成员 · `review:query` | 知识版本、产品版本、状态、四种结论计数、`lockVersion`、当前快照、阻塞项及 `runConfig`（材料清单、规则版本、AI 起草采用情况和降级原因） |
 | `GET P/reviews/{reviewId}/clauses` | 成员 · `review:query` | `clauseNo?`、`verdict?` → 原子条件、判定、引用、缺证原因、拟应答及偏差说明 |
 | `PUT P/reviews/{reviewId}/clauses/{clauseId}` | 编辑 · `review:edit` | 整单 `lockVersion`、`responseText`、`citationIds`、`deviationNote?` → 复验后返回新版本号。不可直接写入判定结果 |
 | `POST P/reviews/{reviewId}/gaps` | 编辑 · `gap:add` | `clauseId`、`requirementId`、`assigneeId`、`reason` → `gapId`、`OPEN`、`lockVersion` |
@@ -120,7 +123,7 @@
 
 | 方法与路径 | 角色 / 权限码后缀 | 约定 |
 |---|---|---|
-| `GET P/tasks/{taskId}` | 成员 · `task:query` | `status`、`stage`、`progress`、`lockVersion`、`result`、`error?`。结果按任务种类返回 `versionId`、`reviewId` 或 `exportId` |
+| `GET P/tasks/{taskId}` | 成员 · `task:query` | `status`、`stage`、`progress`、`attempts`、`traceId`、`lockVersion`、`result`、`error?`。结果按任务种类返回 `versionId`、`reviewId` 或 `exportId` |
 | `GET P/tasks/{taskId}/events` | 成员 · `task:query` | 事件流，与轮询接口共享权限和任务状态 |
 | `POST P/tasks/{taskId}/cancel` | 编辑 · `task:cancel` | `lockVersion`、`reason`。对排队或运行中的任务设置取消状态并使旧执行令牌失效 |
 | `POST P/tasks/{taskId}/retry` | 编辑 · `task:retry` | `lockVersion`。仅允许可恢复的失败任务。重验输入版本后返回 HTTP 202 和新 `taskId`，导出重试同时返回新 `exportId`，保留原失败记录 |
@@ -220,7 +223,7 @@ data: {"taskId":"501","status":"SUCCEEDED","result":{"reviewId":"601"}}
 
 ## 7. 错误与恢复
 
-业务接口失败时拟同时返回真实 HTTP 状态和 JSON 中同值的 `code`。`data.errorCode` 用于分支处理，`msg` 用于提示，`traceId` 用于关联脱敏日志。接入时需在前端请求封装 `ruoyi-ui/src/utils/request.js` 的非 2xx 处理路径解析错误体，文件下载失败时按响应类型解析 JSON。
+业务接口失败时同时返回真实 HTTP 状态和 JSON 中同值的 `code`。`data.errorCode` 用于分支处理，`msg` 用于提示，`traceId` 用于关联脱敏日志。接入时需在前端请求封装 `ruoyi-ui/src/utils/request.js` 的非 2xx 处理路径解析错误体，文件下载失败时按响应类型解析 JSON。
 
 ```json
 {
@@ -240,7 +243,7 @@ data: {"taskId":"501","status":"SUCCEEDED","result":{"reviewId":"601"}}
 | 400 | `INVALID_ARGUMENT`、`IDEMPOTENCY_KEY_REQUIRED` | 修复字段、引用范围或缺失请求头 |
 | 401 / 403 | `UNAUTHENTICATED`、`FORBIDDEN`、`SELF_APPROVAL` | 重新登录、检查权限或更换独立审批人 |
 | 404 | `RESOURCE_NOT_FOUND` | 对不存在或无权获知其存在的项目资源返回相同结果 |
-| 409 | `VERSION_CONFLICT`、`KNOWLEDGE_CHANGED`、`INVALID_STATE`、`PROJECT_BUSY` | 重新读取目标状态，按最新版本继续 |
+| 409 | `VERSION_CONFLICT`、`KNOWLEDGE_CHANGED`、`INVALID_STATE`、`PROJECT_BUSY`、`PROJECT_CODE_EXISTS` | 重新读取目标状态，按最新版本继续 |
 | 409 | `IDEMPOTENCY_CONFLICT`、`IDEMPOTENCY_IN_PROGRESS` | 前者更正请求，后者稍后沿用同键查询结果 |
 | 410 / 413 / 415 | `EVENTS_EXPIRED`、`FILE_TOO_LARGE`、`UNSUPPORTED_FILE` | 改用轮询，或调整上传文件 |
 | 422 | `REVIEW_BLOCKED`、`EVIDENCE_EXPIRED` | 读取 `data.blockers` 中的条款编号、原因及缺失条件，补证后重审 |

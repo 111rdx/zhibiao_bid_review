@@ -13,6 +13,10 @@ services:
       - db:/var/lib/mysql
       - ./sql/ry_20261117.sql:/docker-entrypoint-initdb.d/01-ruoyi.sql:ro
       - ./sql/quartz.sql:/docker-entrypoint-initdb.d/02-quartz.sql:ro
+      - ./sql/bid/01_core.sql:/docker-entrypoint-initdb.d/03-bid-core.sql:ro
+      - ./sql/bid/02_documents.sql:/docker-entrypoint-initdb.d/04-bid-documents.sql:ro
+      - ./sql/bid/03_review.sql:/docker-entrypoint-initdb.d/05-bid-review.sql:ro
+      - ./sql/bid/04_permissions.sql:/docker-entrypoint-initdb.d/06-bid-permissions.sql:ro
     healthcheck:
       test:
         - CMD-SHELL
