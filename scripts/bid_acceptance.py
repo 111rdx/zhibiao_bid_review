@@ -199,6 +199,12 @@ def main():
 
     export = call(current + "/exports", dict(snapshotId=snapshot, knowledgeRevision=3, lockVersion=3, format="XLSX"), expected=202)
     wait_task(project, export["taskId"])
+    tasks = call(project + "/tasks?pageSize=1", token=REVIEWER)
+    assert tasks["total"] > 1 and len(tasks["rows"]) == 1
+    latest = tasks["rows"][0]
+    assert latest["taskId"] == export["taskId"] and latest["exportId"] == export["exportId"]
+    assert latest["status"] == "SUCCEEDED" and latest["progress"] == 100
+    assert not ({"input", "inputJson", "result", "error", "objectKey"} & latest.keys())
     events = call(project + "/tasks/" + export["taskId"] + "/events",
                   headers={"Accept": "text/event-stream", "Last-Event-ID": "1"})
     assert "event:complete" in events and "id:1\n" not in events, events[:300]
@@ -245,6 +251,7 @@ def main():
     assert review(6)[1]["verdict"] == "CONFLICT"
     print("PASS 非强制偏差披露、编辑人转复核人、送审后版本变化、证据冲突", flush=True)
     call(project + "/members/" + reviewer + "/remove", dict(lockVersion=call(project)["lockVersion"]))
+    call(project + "/tasks", token=REVIEWER, expected=404)
     call(project + "/versions/" + tender + "/chunks", token=REVIEWER, expected=404)
     call(project + "/archive", dict(lockVersion=call(project)["lockVersion"], reason="验收完成"))
     assert call(project)["status"] == "ARCHIVED"

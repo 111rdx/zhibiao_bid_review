@@ -1,5 +1,6 @@
 <template>
-  <main class="app-container workspace">
+  <Workspace v-if="can('project:list') || can('project:add')" />
+  <main v-else class="app-container workspace">
     <div class="heading">
       <div>
         <h1>投标工作台</h1>
@@ -25,6 +26,8 @@
 </template>
 
 <script setup name="Index">
+import Workspace from './bid/Workspace.vue'
+import { can } from './bid/shared'
 import { ArrowRight, User, Key, Bell, Tickets, Monitor, OfficeBuilding } from '@element-plus/icons-vue'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'

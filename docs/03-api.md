@@ -8,7 +8,7 @@
 |---|---|
 | 若依身份与菜单 | 已有 `GET /captchaImage`、`POST /login`、`GET /getInfo`、`GET /getRouters`。登录成功后读取响应顶层的 `token` |
 | 受控模型客户端 | `BidAiConfiguration` 已关闭客户端自动执行工具，启用 `ai` 配置才创建 |
-| `/bid/v1` 业务接口 | 已提供以下 35 个接口。先执行 [数据库脚本](../sql/bid/)，按 [README](../README.md#后端联调与验收) 授权并联调 |
+| `/bid/v1` 业务接口 | 已提供以下 36 个接口。先执行 [数据库脚本](../sql/bid/)，按 [README](../README.md#后端联调与验收) 授权并联调 |
 | AI 与工具 | [首版范围](review-rules.md) 含可选向量检索和受控起草。第 8 节为后续外部工具设计 |
 
 ## 1. 调用约定
@@ -123,6 +123,7 @@
 
 | 方法与路径 | 角色 / 权限码后缀 | 约定 |
 |---|---|---|
+| `GET P/tasks` | 成员 · `task:query` | 按任务 ID 倒序分页返回项目任务的类型、状态、进度、尝试次数、创建时间和关联的审查单或导出 ID。下载权限由导出详情和文件接口另行校验 |
 | `GET P/tasks/{taskId}` | 成员 · `task:query` | `status`、`stage`、`progress`、`attempts`、`traceId`、`lockVersion`、`result`、`error?`。结果按任务种类返回 `versionId`、`reviewId` 或 `exportId` |
 | `GET P/tasks/{taskId}/events` | 成员 · `task:query` | 事件流，与轮询接口共享权限和任务状态 |
 | `POST P/tasks/{taskId}/cancel` | 编辑 · `task:cancel` | `lockVersion`、`reason`。对排队或运行中的任务设置取消状态并使旧执行令牌失效 |

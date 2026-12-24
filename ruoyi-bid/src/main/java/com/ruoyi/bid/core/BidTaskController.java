@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static com.ruoyi.bid.core.BidSupport.*;
 
 @RestController
-@RequestMapping("/bid/v1/projects/{projectId}/tasks/{taskId}")
+@RequestMapping("/bid/v1/projects/{projectId}/tasks")
 public class BidTaskController {
     private final BidApi api;
     private final BidTasks tasks;
@@ -42,7 +42,27 @@ public class BidTaskController {
     record Cancel(@NotNull Integer lockVersion, @NotBlank @Size(max=500) String reason) {}
     record Retry(@NotNull Integer lockVersion) {}
 
+    /** 仅返回进度摘要。输入、错误及下载权限仍由各自的详情接口校验。 */
     @GetMapping
+    public ResponseEntity<?> list(@PathVariable long projectId) {
+        return api.read(projectId, "task:query", ctx -> {
+            PageArgs page = PageArgs.current();
+            var rows = db.queryForList("""
+                    SELECT CAST(t.id AS CHAR) AS taskId,t.kind,t.status,t.progress,t.stage,t.attempts,
+                           t.lock_version AS lockVersion,CAST(x.id AS CHAR) AS exportId,
+                           CAST(r.id AS CHAR) AS reviewId,
+                           DATE_FORMAT(t.created_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS createdAt
+                    FROM bid_task t
+                    LEFT JOIN bid_export x ON x.project_id=t.project_id AND x.task_id=t.id
+                    LEFT JOIN bid_review r ON r.project_id=t.project_id AND r.task_id=t.id
+                    WHERE t.project_id=? ORDER BY t.id DESC LIMIT ? OFFSET ?
+                    """, projectId, page.pageSize(), page.offset());
+            return page.result(rows, db.queryForObject(
+                    "SELECT COUNT(*) FROM bid_task WHERE project_id=?", Long.class, projectId));
+        });
+    }
+
+    @GetMapping("/{taskId}")
     public ResponseEntity<?> get(@PathVariable long projectId, @PathVariable long taskId) {
         return api.read(projectId, "task:query", ctx -> {
             var task = tasks.row(projectId, taskId, false);
@@ -53,20 +73,20 @@ public class BidTaskController {
         });
     }
 
-    @PostMapping("/cancel")
+    @PostMapping("/{taskId}/cancel")
     public ResponseEntity<?> cancel(@PathVariable long projectId, @PathVariable long taskId,
                                      @Valid @RequestBody Cancel body) {
         return api.write(projectId, "task:cancel", body, 200,
                 ctx -> tasks.cancel(ctx, taskId, body.lockVersion(), body.reason()));
     }
 
-    @PostMapping("/retry")
+    @PostMapping("/{taskId}/retry")
     public ResponseEntity<?> retry(@PathVariable long projectId, @PathVariable long taskId,
                                     @Valid @RequestBody Retry body) {
         return api.write(projectId, "task:retry", body, 202, ctx -> tasks.retry(ctx, taskId, body.lockVersion()));
     }
 
-    @GetMapping("/events")
+    @GetMapping("/{taskId}/events")
     public ResponseEntity<SseEmitter> events(@PathVariable long projectId, @PathVariable long taskId,
             @RequestHeader(name="Last-Event-ID", defaultValue="0") int last) {
         var user = SecurityUtils.getLoginUser();
